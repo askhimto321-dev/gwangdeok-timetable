@@ -1,0 +1,85 @@
+/* 봉사 확인서의 원본 대조와 입력 영역 */
+@media screen {
+  html:root body #root .kdn-app .kvc .kvr {
+    min-width:0;container:volunteer / inline-size;
+    grid-template-columns:minmax(0,1fr);
+    & .kvr-hint {
+      font:inherit;font-size:14px;line-height:1.5;margin:0;color:var(--rw-dim,var(--kdn-ink-soft));
+      word-break:keep-all;overflow-wrap:anywhere;
+    }
+    & .kvr-t {
+      & col.c-do {width:242px}
+      & col.c-img {width:275px}
+      & col.c-nm {width:123px}
+      & col.c-reason {width:146px}
+      & col.c-n {width:55px}
+      & td.in {padding:4px}
+      & td.in input {font-size:15px!important;min-width:0;height:34px;box-sizing:border-box}
+      & td.in input:not(:disabled) {
+        border:1px solid var(--rw-edge,var(--kdn-line));
+        color:var(--rw-ink,var(--kdn-ink));background:var(--rw-paper,var(--kdn-surface))!important;
+        &:hover, &:focus {border-color:var(--work-active,var(--kdn-accent))!important}
+        &:focus {outline:2px solid var(--work-active,var(--kdn-accent));outline-offset:-2px}
+      }
+      & td.in.is-warn input:not(:focus) {border-color:var(--kvr-attention,#b87721)}
+      & td.in small {font-size:13px;margin-top:1px;overflow-wrap:anywhere}
+      & td.in small[role=alert] {color:var(--rw-error,#b52b27);text-decoration:none}
+      & td.in .kvc-rn {max-width:100%;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+      & td.kvr-why {text-decoration:none;padding:5px 3px}
+      & td.kvr-why .kvt-st {
+        display:block;font-size:13px;padding:0 3px;background:transparent!important;
+        border:none;line-height:1.35;overflow-wrap:anywhere
+      }
+      & .kvr-candidates {
+        max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+        & svg {flex-shrink:0}
+        margin-top:4px;background:var(--work-selected,var(--kdn-surface-2))!important;
+        color:var(--work-active,var(--kdn-ink))!important
+      }
+      & .kvr-accept[data-check] {
+        background:var(--rw-paper,var(--kdn-surface))!important;color:var(--rw-ink,var(--kdn-ink))!important
+      }
+      & td.do {white-space:normal;padding:4px 3px}
+      & td.do .kvt-btn, & .kvr-candidates {
+        min-height:32px;gap:4px;font-size:13px;padding:5px 7px;
+        &[aria-expanded="true"] {background:var(--work-selected,var(--kdn-surface-2))!important}
+        &[aria-expanded="true"] svg {transform:rotate(180deg)}
+      }
+      & .kvr-extra td {grid-column:1/-1;padding:8px;background:var(--rw-soft,var(--kdn-surface-2))}
+      & .kvr-extra div {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+      & .kvr-extra button {
+        min-width:0;max-width:100%;height:auto;min-height:36px;flex-wrap:wrap;white-space:normal;
+        overflow-wrap:anywhere;gap:3px 10px;font-size:14px;
+        & small {font-size:13px;font-weight:500}
+        &.is-danger {color:var(--rw-error,#b52b27)!important}
+      }
+      & .kvr-extra button:focus-visible,& .kvr-candidates:focus-visible {outline:2px solid var(--work-active,var(--kdn-accent))}
+    }
+    @container volunteer (max-width:1050px) {
+      & .kvr-t col.c-img {width:224px}
+      & .kvr-t col.c-nm {width:108px}
+      & .kvr-t col.c-n {width:48px}
+      & .kvr-t col.c-reason {width:126px}
+    }
+    @container volunteer (max-width:940px) {
+      & .kvr-step select {max-width:100%;min-width:0}
+      & .kvr-t tr.kvr-extra td {grid-column:1/-1}
+      & .kvr-t td.img .kvc-rowshot {max-width:450px;margin-inline:auto}
+      & .kvr-t td.in {padding:3px 1px}
+      & .kvr-t td.in input {padding-inline:0}
+      & .kvr-t td.kvr-why .kvt-st {display:inline-block}
+      & .kvr-t .kvr-candidates {margin:0 3px}
+      & .kvr-t .kvr-extra div {justify-content:center}
+      & .kvr-t td.do .kvt-btn {min-height:36px}
+    }
+  }
+  html:root[data-kd-ui="dark"] body #root .kdn-app .kvc .kvr-t {
+    --kvr-attention:#dfa653;
+    & td.in.is-warn {background:#342918!important}
+    & td.in.is-fixed {background:#192c42!important}
+    & td.in small:not([role=alert]) {color:#a8c8ff!important}
+    & td.kvr-why .t-warn {color:#ffd493!important}
+    & td.kvr-why .t-info {color:#a8c8ff!important}
+    & .kvr-extra button.is-danger {color:#ffafaa!important}
+  }
+}

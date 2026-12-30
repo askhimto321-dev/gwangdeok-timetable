@@ -97,7 +97,7 @@ export function cellGlyphs(g, w, x0, y0, x1, y1) {
   const maxH = Math.max(0, ...real.map(o => o.y1 - o.y0));
   return real.filter(o => o.y1 - o.y0 >= maxH * 0.55 && o.ink >= 12).map(o => {
     const gw = o.x1 - o.x0, gh = o.y1 - o.y0;
-    const glyph = { v: glyphVector(g, w, o), w: gw, h: gh, aspect: gw / gh, slope: glyphSlope(g, w, o) };
+    const glyph = { box: o, v: glyphVector(g, w, o), w: gw, h: gh, aspect: gw / gh, slope: glyphSlope(g, w, o) };
     // 기울어진 글자(이탤릭 1 등): 세워서 다시 본 모양도 같이 들고 가요(readDigitCell이 더 가까운 쪽을 골라요)
     if (Math.abs(glyph.slope) >= 0.12) glyph.upright = uprightGlyph(g, w, o, glyph.slope);
     return glyph;
@@ -145,16 +145,82 @@ export function classifyGlyph(glyph, protos) {
     if (s < best) { best = s; bestD = p.d; }
   }
   const second = Math.min(...perDigit.filter((_, d) => d !== bestD));
-  return { d: bestD, dist: best, margin: second - best };
+  const margin = second - best;
+  return { d: bestD, dist: best, margin, ...(margin < 8 ? { alt: perDigit.findIndex((v, i) => i !== bestD && v === second) } : {}) };
 }
+// 아래 받침이 넓은 1은 대표 모양보다 2·6에 가깝게 나올 수 있어요.
+// 위쪽 깃, 일직선인 가운데 기둥, 넓은 받침이 모두 보일 때만 낮은 신뢰도로 보완해요.
+function digitShape(gl, protos) {
+  const pick = classifyGlyph(gl, protos);
+  if (pick.dist <= 14 || gl.aspect < 0.34 || gl.aspect > 0.68) return pick;
+  const widthAt = y => {
+    let left = GLYPH_W, right = -1;
+    for (let x = 0; x < GLYPH_W; x++) if (gl.v[y * GLYPH_W + x] > 0.45) {
+      left = Math.min(left, x); right = x;
+    }
+    return { left, right, width: right - left + 1 };
+  };
+  const stem = widthAt(9);
+  if (stem.width < 2 || stem.width > 6 || Math.abs(stem.left + stem.right - 11) > 2) return pick;
+  for (let y = 5; y <= 13; y++) {
+    const line = widthAt(y);
+    if (Math.abs(line.left - stem.left) > 1 || Math.abs(line.right - stem.right) > 1) return pick;
+  }
+  const flag = [0, 1, 2, 3].some(y => widthAt(y).left <= stem.left - 2);
+  const base = [16, 17].some(y => widthAt(y).width >= stem.width + 3);
+  if (!flag || !base) return pick;
+  return { d: 1, dist: 15, margin: 0, ...(pick.d !== 1 ? { alt: pick.d } : {}) };
+}
+
+// 기울어진 글자는 세운 모양으로도 비교해 더 가까운 쪽을 써요.
+function bestDigit(gl, protos) {
+  const p = digitShape(gl, protos);
+  if (!gl.upright) return p;
+  const q = digitShape(gl.upright, protos);
+  return q.dist < p.dist ? q : p;
+}
+
+// 좁은 자간의 두 숫자는 빈 열이 0~1개라 한 덩어리로 잡혀요. 한 글자로 읽기 어려운
+// 넓은 모양만 양쪽 획이 적게 이어진 위치에서 나눠 보고, 양쪽 모두 더 잘 맞아야 채택해요.
+function splitDigits(g, w, gl, single, protos) {
+  if (gl.aspect < 0.48 || gl.aspect > 1.7 || gl.h < 10 || single.dist <= 14) return null;
+  const { x0, x1, y0, y1 } = gl.box;
+  let score = Infinity, best = null;
+  const edge = Math.ceil(gl.w * 0.32);
+  for (let cut = x0 + edge; cut <= x1 - edge; cut++) {
+    let bridges = 0;
+    for (let y = y0; y < y1; y++) if (g[y*w + cut-1] < DARK && g[y*w + cut] < DARK) bridges++;
+    if (bridges > gl.h * 0.2) continue;
+    const halves = [[x0, cut], [cut, x1]].map(([a, b]) => {
+      let lo = y1, hi = y0, left = b, right = a;
+      for (let x = a; x < b; x++) for (let y = y0; y < y1; y++) if (g[y*w+x] < DARK) {
+        lo = Math.min(lo, y); hi = Math.max(hi, y+1); left = Math.min(left, x); right = Math.max(right, x+1);
+      }
+      const aspect = (right-left)/(hi-lo);
+      if (hi-lo < gl.h * 0.8 || aspect < 0.17 || aspect > 0.8) return null;
+      return digitShape({ aspect, v: glyphVector(g, w, { x0:left, x1:right, y0:lo, y1:hi }) }, protos);
+    });
+    if (!halves.every(p => p && p.dist < Math.min(51, single.dist))) continue;
+    // 11처럼 폭이 좁을 때는 한 자리 숫자를 잘못 나누지 않도록 양쪽 모두 선명해야 해요.
+    if (gl.aspect < 0.84 && (!halves.some(p => p.d === 1) || halves.some(p => p.dist > 15))) continue;
+    const cost = halves[0].dist + halves[1].dist + 4 * bridges;
+    if (cost < score) { score = cost; best = halves; }
+  }
+  return best;
+}
+
 // 숫자 칸 읽기(글자 모양 비교). 애매하면 conf를 낮춰 확인 표시가 붙어요
 export function readDigitCell({ g, w, x0, y0, x1, y1 }, protos) {
   const glyphs = cellGlyphs(g, w, x0, y0, x1, y1);
   if (!glyphs.length || glyphs.length > 3) return { text: "", conf: 0 };
-  // 기울어진 글자는 세운 모양으로도 읽어 더 가까운(dist 작은) 쪽을 써요
-  const picks = glyphs.map(gl => { const p = classifyGlyph(gl, protos); if (!gl.upright) return p; const q = classifyGlyph(gl.upright, protos); return q.dist < p.dist ? q : p; });
-  const unsure = picks.some(p => p.margin < 8 || p.dist > 14);
-  return { text: picks.map(p => p.d).join(""), conf: unsure ? 40 : 95 };
+  const picks = glyphs.map(gl => bestDigit(gl, protos));
+  const pair = glyphs.length === 1 && splitDigits(g, w, glyphs[0], picks[0], protos);
+  const chosen = pair || picks;
+  const unsure = !!pair || chosen.some(p => p.margin < 8 || p.dist > 14);
+  // 모양 점수가 비슷할 때만 한 자리씩 바꾼 대안도 남겨, 명렬과 대조할 때 참고해요.
+  const text = chosen.map(p => p.d).join("");
+  const alts = chosen.flatMap((p, i) => p.alt >= 0 ? [text.slice(0, i) + p.alt + text.slice(i+1)] : []);
+  return { text, conf: unsure ? 40 : 95, ...(pair ? { split:true } : {}), ...(alts.length ? { alts } : {}) };
 }
 
 // 칸 안 글자 덩어리 수(빈 세로줄로 나뉜 묶음). 숫자 칸에서 '11'을 '1'로 읽은 것처럼 자릿수가 다르면 확인 표시
@@ -335,6 +401,7 @@ export const parseGrade = text => { const m = String(text || "").match(/([1-3])\
 // 칸 오른쪽 세로선을 'ㅣ'·'|'로 읽어 끝에 붙는 일이 많아요: 앞뒤의 그런 글자는 떼요
 export const cleanText = text => String(text || "").replace(/[|_]/g, " ").replace(/\s+/g, " ").trim().replace(/^[ㅣl1I!]\s+/, "").replace(/\s*ㅣ+$/, "").replace(/\s+[lI!]$/, "").replace(/(^|\s)[.,'"“”‘’`^]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
 const cleanName = text => String(text || "").replace(/[^가-힣A-Za-z]/g, "");
+const missingFirst = (short, full) => /^[가-힣]{2,3}$/.test(short) && /^[가-힣]$/.test(full?.[0]) && full.slice(1) === short;
 
 // 한 장 읽기. layout: locateForm 결과. 반환: { fields, rows, grade }
 // digits(cell) → { text, conf }: 숫자 칸 읽기(글자 모양 비교, 동기). 없으면 ocr(cell, "digit")
@@ -367,26 +434,41 @@ export async function readForm(g, w, h, layout, ocr, { digits = null } = {}) {
       // 빗금 친 줄: 숫자에 사선을 그으면 글자가 넓어져요(보통 숫자는 가로/세로 0.78 이하). 위탁·결석처럼 글자로 쓴 칸도 넓어요.
       // 학년·반·번호·시간 중 3칸 이상이 그러면 시간을 주지 않는 줄로 봐요
       let slashed = 0;
-      [1, 2, 3, 5].forEach(c => { if (!has[c - 1]) return; const { x0, x1 } = cell(c); if (cellGlyphs(g, w, x0, ya, x1, yb).some(q => q.aspect > 0.78)) slashed++; });
       // 가로로 짧게 그은 칸: 이름 칸이 그어졌거나, 학년·반·번호·시간 중 2칸 이상이 그어졌으면
       // (4의 가로획은 그은 줄과 닮아 숫자를 읽은 뒤 4가 든 칸은 세지 않아요)
       const crossedCells = [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]].filter(([c]) => { if (!has[c - 1]) return false; const { x0, x1 } = cell(c); return crossedCell(g, w, x0, ya, x1, yb); }).map(([, key]) => key);
       const nameCrossed = has[3] && (() => { const { x0, x1 } = cell(4); return crossedCell(g, w, x0, ya, x1, yb, { wide: true }); })();
-      if (slashed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       for (const [c, key] of [[1, "grade"], [2, "cls"], [3, "no"], [5, "hours"]]) {
         const { x0, x1 } = cell(c);
         if (!has[c - 1]) { out[key] = null; out.conf[key] = 0; continue; }
         const box = { g, w, x0, y0: ya, x1, y1: yb };
         const res = digits ? digits(box) : await ocr(box, "digit");
+        // 두 자리로 다시 분리한 칸은 넓어도 빗금으로 세지 않아요.
+        if (!res.split && cellGlyphs(g, w, x0, ya, x1, yb).some(q => q.aspect > 0.78)) slashed++;
         out[key] = num(res.text); out.conf[key] = Math.round(res.conf || 0);
+        if (key === "no" && res.alts?.length) {
+          const alts = res.alts.map(num).filter(no => no >= 1 && no <= 45 && no !== out.no);
+          if (alts.length) out.noAlts = [...new Set(alts)].slice(0, 2);
+        }
         if (!digits && out[key] != null && inkGroups(g, w, x0, ya, x1, yb) !== String(out[key]).length) out.conf[key] = Math.min(out.conf[key], 40);
       }
+      if (slashed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       if (!out.struck) {
         const crossed = crossedCells.filter(key => !String(out[key] ?? "").includes("4")).length;
         if ((nameCrossed && crossed >= 1) || crossed >= 3) { out.struck = true; out.autoStruck = "빗금"; }
       }
-      if (has[3]) { const { x0, x1 } = cell(4); nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "name").then(res => { out.name = cleanName(res.text); out.conf.name = Math.round(res.conf || 0); const alts = (res.alts || []).map(cleanName).filter(a => a && a !== out.name); if (alts.length) out.nameAlts = alts; })); }
-      else { out.name = ""; out.conf.name = 0; }
+      if (has[3]) {
+        const { x0, x1 } = cell(4);
+        nameJobs.push(ocr({ g, w, x0, y0: ya, x1, y1: yb }, "name").then(res => {
+          const first = cleanName(res.text);
+          const names = [...new Set([first, ...(res.alts || []).map(cleanName)].filter(Boolean))];
+          // 두 번 읽은 이름이 맨 앞 글자만 차이 나면 긴 쪽을 우선하되 짧은 이름도 남겨요.
+          out.name = names.find(n => missingFirst(first, n)) || names[0] || "";
+          out.conf.name = out.name === first && first ? Math.round(res.conf || 0) : 40;
+          const alts = names.filter(a => a !== out.name);
+          if (alts.length) out.nameAlts = alts;
+        }));
+      } else { out.name = ""; out.conf.name = 0; }
       rows.push(out);
     }
   }
@@ -420,7 +502,7 @@ export function tidyRows(rows, formGrade) {
       if (k === "hours" && hours === topHours) return;
       warn.push(k);
     });
-    return { grade, cls, no, name: r.name || "", ...(r.nameAlts ? { nameAlts: r.nameAlts } : {}), hours: r.autoStruck === "0시간" ? 0 : hours, struck: !!r.struck, autoStruck: r.autoStruck || "", warn: r.struck ? [] : warn, box: r.box };
+    return { grade, cls, no, ...(r.noAlts ? { noAlts: r.noAlts } : {}), name: r.name || "", ...(r.nameAlts ? { nameAlts: r.nameAlts } : {}), hours: r.autoStruck === "0시간" ? 0 : hours, struck: !!r.struck, autoStruck: r.autoStruck || "", warn: r.struck ? [] : warn, box: r.box };
   });
 }
 
@@ -474,7 +556,7 @@ export function buildLedger(forms, { classSize } = {}) {
     if (!map.has(key)) map.set(key, { key, grade: row.grade, cls: row.cls, no: row.no, names: {}, items: [] });
     const s = map.get(key);
     if (row.name) s.names[row.name] = (s.names[row.name] || 0) + 1;
-    const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : [])])];
+    const flags = row.checked ? [] : [...new Set([...(row.warn || []).filter(k => k !== "seq"), ...(row.moved || row.movedFrom ? ["id"] : []), ...(row.readName ? ["name"] : []), ...(row.recheck ? ["recheck"] : [])])];
     s.items.push({ formId: form.id, rowIndex, start: form.start, end: form.end, area, content: form.content, kind: "학교", place: `(학교)${form.place || "광덕고등학교"}`, hours: Number(row.hours) || 0, name: row.name || "", readName: row.readName || "", moved: row.moved || row.movedFrom || "", flags, checked: !!row.checked, hasImg: !!form.hasImg });
   }); });
   return [...map.values()].map(s => {
@@ -649,6 +731,12 @@ export function matchPerson(row, people) {
   const inGrade = (people || []).filter(p => Number(p.grade) === Number(row.grade) && p.name);
   if (!inGrade.length || !row.name) return { status: "unknown", person: null };
   const at = inGrade.find(p => Number(p.cls) === Number(row.cls) && Number(p.no) === Number(row.no));
+  const uncertainSeat = row.warn?.some(k => ["grade", "cls", "no"].includes(k));
+  // 반·번호까지 흐린 줄은 짧게 읽힌 이름과 같은 학생이나 한 글자만 비슷한 학생에게 곧바로 옮기지 않아요.
+  const longer = inGrade.filter(p => missingFirst(row.name, p.name));
+  if (uncertainSeat && (longer.length || (row.warn.includes("name") && at?.name !== row.name))) {
+    return { status: "unknown", person: at || null };
+  }
   if (at && at.name === row.name) return { status: "ok", person: at };
   // 이름을 두 번 읽은 것 중 하나가 이 자리 학생과 꼭 맞으면 그대로 맞음(잘못 읽은 쪽은 버려요)
   if (at && (row.nameAlts || []).includes(at.name)) return { status: "ok", person: at };
@@ -656,8 +744,12 @@ export function matchPerson(row, people) {
   if (!inGrade.some(p => Number(p.cls) === Number(row.cls))) return { status: "unknown", person: null };
   const uniq = list => { const m = new Map(); list.forEach(p => m.set(`${p.cls}-${p.no}`, p)); return [...m.values()]; };
   const exact = uniq(inGrade.filter(p => p.name === row.name));
+  if (longer.length) {
+    if (!exact.length && at && longer.includes(at)) return { status: "renamed", person: at };
+    return { status: "unknown", person: at || null };
+  }
   if (exact.length === 1) return { status: "moved", person: exact[0] };
-  if (exact.length > 1) return { status: "unknown", person: at || null };
+  if (exact.length > 1 || uncertainSeat) return { status: "unknown", person: at || null };
   if (at && nameDiff(at.name, row.name) <= 1) return { status: "renamed", person: at };
   const near = uniq(inGrade.filter(p => nameDiff(p.name, row.name) <= 1));
   const sameClass = near.filter(p => Number(p.cls) === Number(row.cls));
@@ -670,7 +762,8 @@ export function matchPerson(row, people) {
 // 반·번호를 옮긴 줄은 moved에 확인서에서 읽은 자리를 남겨 '학번 다름'으로 보여 줘요
 export function fixByRoster(forms, people) {
   return (forms || []).map(form => ({ ...form, rows: (form.rows || []).map(row => {
-    if (row.struck || !row.name || !row.grade) return row;
+    // 직접 수정·확인한 값과 다시 읽어 대조 중인 후보는 원장을 만들 때 다시 바꾸지 않아요.
+    if (row.struck || row.checked || row.edited || row.recheck || row.inferred || row.suggestions || row.rosterPending || !row.name || !row.grade) return row;
     const { status, person } = matchPerson(row, people);
     if (status === "ok") { const fixed = person.name !== row.name ? { ...row, name: person.name } : row; return fixed.warn?.length ? { ...fixed, warn: fixed.warn.filter(k => !["name", "cls", "no", "grade"].includes(k)) } : fixed; } // 명단과 꼭 맞으면 학번·이름 확인 표시는 필요 없어요
     if (!person || status === "unknown") return row;
@@ -734,6 +827,13 @@ export function sameActivityForms(forms, base) {
   return (forms || []).filter(f => f.id === base.id || ((f.start || "") === (base.start || "") && similar(f.content, base.content) >= 0.75));
 }
 
+// 저장할 때는 사진과 명렬 후보 목록은 빼고, 재검토가 필요한지만 남긴다.
+// 후보는 확인할 때의 학교 명렬에서 다시 조회한다.
+export function storedScanRow({crop,box,conf,suggestions,...row}) {
+  if (suggestions?.length) row.rosterPending=true;
+  return row;
+}
+
 // 다시 읽은 쪽을 저장된 확인서에 합치기: 선생님이 고치거나(edited) 확인한(checked) 줄은 그대로,
 // 나머지 줄과(확인서를 손대지 않았으면) 활동명·날짜·장소는 새로 읽은 값으로. 반환: { form, rowMap } (rowMap: 새 줄 번호 → 새로 읽은 줄 번호)
 export function mergeReread(saved, rec) {
@@ -743,7 +843,7 @@ export function mergeReread(saved, rec) {
   const rows = []; const rowMap = {};
   (rec.rows || []).forEach((nr, ni) => {
     const k = keep.findIndex((r, i) => !used.has(i) && (key(r) === key(nr) || (r.name && r.name === nr.name)));
-    if (k >= 0) { used.add(k); rows.push(keep[k]); } else { const { crop, box, conf, ...clean } = nr; rows.push(clean); }
+    if (k >= 0) { used.add(k); rows.push(keep[k]); } else { rows.push(storedScanRow(nr)); }
     rowMap[rows.length - 1] = ni;
   });
   keep.forEach((r, i) => { if (!used.has(i)) rows.push(r); });

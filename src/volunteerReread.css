@@ -1,0 +1,52 @@
+@media screen {
+  html body #root .kvc dialog.vr-dialog[open] {
+    --vr-line:var(--kdn-line,#c2cfd4);--vr-ink:var(--kdn-ink,#16323c);--vr-bg:var(--kdn-surface,white);
+    --vr-tint:var(--kdn-accent-soft,#e4f4ef);--vr-good:var(--kdn-accent-text,#005f50);
+    display:flex;flex-direction:column;gap:12px;margin:auto;padding:20px;box-sizing:border-box;
+    width:min(1080px,96vw);max-width:96vw;max-height:92dvh;
+    background:var(--vr-bg);color:var(--vr-ink);border:1px solid var(--vr-line);border-radius:14px;
+    font-size:14px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+    &::backdrop {background:rgb(7 24 35/.48)}
+    & h2 {font-size:20px;margin:0 0 5px}
+    & p {margin:0}
+    & small {display:block;font-size:13px;color:var(--kdn-ink-soft,#455e68)}
+    & :is(button,select,input[type=search]) {
+      font:inherit;font-weight:600;color:inherit;background:var(--vr-bg);padding:6px 10px;min-height:36px;
+      border:1px solid var(--vr-line);border-radius:7px;cursor:pointer;max-width:100%;
+    }
+    & button:disabled {cursor:default;opacity:.55}
+    & button:not(:disabled):hover {border-color:var(--vr-good);background:var(--vr-tint)}
+    & input[type=search] {min-width:140px;flex:1;cursor:text;font-weight:500}
+    & button.vr-apply {background:var(--kdn-accent,#006956)!important;color:var(--kdn-accent-ink,white)!important}
+    & input[type=checkbox] {accent-color:var(--kdn-accent,#006956);width:19px;height:19px;cursor:pointer}
+    & :is(.vr-toolbar,footer,nav) {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+    & nav {justify-content:center}
+    & .vr-notice {max-height:16vh;overflow:auto;background:var(--vr-tint);padding:8px;border-radius:6px}
+    & summary {cursor:pointer;font-weight:700}
+    & .vr-scroll {overflow:auto;min-height:104px;border:1px solid var(--vr-line);border-radius:8px}
+    & table {width:100%;border-spacing:0;table-layout:fixed;border-collapse:separate}
+    & :is(td,th) {text-align:center;padding:8px 6px;vertical-align:middle;border-bottom:1px solid var(--vr-line);font-size:14px;line-height:1.45}
+    & :is(td,th)+:is(td,th) {border-left:1px solid var(--vr-line)}
+    & th {position:sticky;top:0;background:var(--kdn-surface-2,#edf3f5);z-index:1}
+    & th:first-child {width:56px}
+    & th:nth-child(2) {width:33%}
+    & tr:last-child td {border-bottom:0}
+    & tr[data-selected=true] td:last-child {background:var(--vr-tint)}
+    & img {display:block;margin:5px auto 0;width:100%;max-height:62px;object-fit:contain;background:white}
+    & .vr-values {display:flex;justify-content:center;gap:2px 6px;flex-wrap:wrap;font-size:15px}
+    & .vr-change {font-weight:750;color:var(--vr-good);text-decoration:underline;text-underline-offset:3px}
+    @media (max-width:760px) {
+      padding:12px;gap:8px;max-height:96dvh;
+      & header p {font-size:13px}
+      & :is(table,tbody) {display:block}
+      & thead {position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+      & tr {display:grid;grid-template-columns:36px minmax(0,1fr);padding:7px;border-bottom:1px solid var(--vr-line)}
+      & tr td {border:0!important;padding:4px}
+      & td[data-label] {grid-column:1/-1;display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center}
+      & td[data-label]::before {content:attr(data-label);font-size:13px;font-weight:600}
+      & td[data-label] small {grid-column:2}
+      & .vr-values {font-size:14px}
+      & :is(button,select,input[type=search]) {font-size:13px;padding:5px 7px}
+    }
+  }
+}
