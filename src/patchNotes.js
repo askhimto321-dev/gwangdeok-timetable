@@ -5,6 +5,12 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-31-f", date: "2026-12-31", area: "업무 인수인계", title: "기안 예시 상자의 폭과 여백을 맞췄어요",
+    items: [
+      { audience: "staff", text: "기안 예시 상자가 참고, 유의사항 상자와 같은 폭으로 나오고, 오른쪽 '펼치기'로 열고 닫습니다." },
+    ],
+  },
+  {
     id: "2026-12-31-e", date: "2026-12-31", area: "업무 인수인계", title: "단계 편집에서 기안 예시를 따로 고쳐요",
     items: [
       { audience: "staff", text: "단계를 편집할 때 기안 예시가 할 일 번호와 섞이지 않고 따로 한 칸에 나옵니다. 빈 줄과 번호도 적은 그대로 저장됩니다." },

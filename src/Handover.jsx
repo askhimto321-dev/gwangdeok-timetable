@@ -877,7 +877,7 @@ function Draft({ title, text }) {
   const button = (what, value) => { const now = copied?.what === what ? copied : null;
     return <button type="button" data-kdn-bare className="kho-ghost" onClick={() => copy(what, value)}>{now?.ok ? <Check size={14}/> : <Copy size={14}/>}<span role="status">{!now ? `${what} 복사` : now.ok ? "복사했어요" : "복사하지 못했어요"}</span></button>; };
   return <details className="kho-draft">
-    <summary><ChevronRight size={16} aria-hidden="true"/><span>기안 예시</span><b>{title}</b></summary>
+    <summary><span>기안 예시</span><b>{title}</b><em><i className="when-shut">펼치기</i><i className="when-open">접기</i><ChevronDown size={16} aria-hidden="true"/></em></summary>
     <div><p>{body}</p><div className="kho-draft-copy">{title && button("제목", title)}{button("본문", body)}</div></div>
   </details>;
 }
@@ -1297,18 +1297,19 @@ const CSS = `
 .kho-memo .whole[data-dot]>span{position:relative;padding-left:14px}
 .kho-memo .whole[data-dot]>span::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--quiet,#5b606b)}
 .kho-memo .mm-row>.mm-rows{margin:-1px 0 3px;padding:9px 12px;margin-left:14px;border-radius:8px;background:var(--soft,var(--kho-soft));gap:5px 12px}
-@media (max-width:600px){.kho-memo{gap:18px}.kho-memo .mm-rows{grid-template-columns:minmax(0,1fr);gap:10px}.kho-memo .mm-row{display:block}.kho-memo .mm-row>b,.kho-memo .mm-row>span{display:block}.kho-memo .mm-row>.mm-rows{margin-top:8px}}
-.kho-draft{max-width:var(--kh-measure,78ch);border:1px solid var(--line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--paper,var(--kdn-surface,#fff));color:var(--ink,var(--kdn-ink,#17181d))}
-.kho-draft summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;cursor:pointer;list-style:none;font-size:15px;line-height:1.45;border-radius:10px}
+.kho-draft{border:1px solid var(--line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--paper,var(--kdn-surface,#fff));color:var(--ink,var(--kdn-ink,#17181d))}
+.kho-draft summary{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:baseline;gap:4px 14px;padding:14px 16px;cursor:pointer;list-style:none;font-size:16px;line-height:1.58;border-radius:10px}
 .kho-draft summary::-webkit-details-marker{display:none}
 .kho-draft summary:hover{background:var(--soft,var(--kho-soft))}
 .kho-draft summary:focus-visible{outline:3px solid var(--blue,#205892);outline-offset:2px}
-.kho-draft summary svg{flex:none;transition:transform .15s ease-out}.kho-draft[open] summary svg{transform:rotate(90deg)}
-.kho-draft summary span{flex:none;font-weight:700;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
-.kho-draft>div{display:grid;gap:12px;justify-items:start;padding:12px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
+.kho-draft summary span{font-size:14px;font-weight:740;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all;text-wrap:pretty}
+.kho-draft summary em{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:14px;font-weight:600;color:var(--quiet,var(--kdn-muted,#5b606b));white-space:nowrap}.kho-draft summary i{font-style:normal}
+.kho-draft summary svg{flex:none;transition:transform .15s ease-out}.kho-draft[open] summary svg{transform:rotate(180deg)}.kho-draft[open] .when-shut,.kho-draft:not([open]) .when-open{display:none}
+.kho-draft>div{display:grid;gap:12px;justify-items:start;padding:14px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
 .kho-de-draft{display:grid;gap:6px;margin-top:8px}.kho-de-draft>span{font-size:14px;font-weight:650}.kho-de-draft textarea{width:100%;box-sizing:border-box;line-height:1.65!important;resize:vertical}
 .kho-draft-copy{display:flex;flex-wrap:wrap;gap:8px}
-.kho-draft p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+.kho-draft p{margin:0;max-width:var(--kh-measure,78ch);white-space:pre-wrap;font-size:16px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:600px){.kho-draft summary{grid-template-columns:minmax(0,1fr) auto}.kho-draft summary b{grid-row:2;grid-column:1/-1}.kho-memo{gap:18px}.kho-memo .mm-rows{grid-template-columns:minmax(0,1fr);gap:10px}.kho-memo .mm-row{display:block}.kho-memo .mm-row>b,.kho-memo .mm-row>span{display:block}.kho-memo .mm-row>.mm-rows{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){.kho-draft summary svg,.kho-must em svg{transition:none}}
 .kho-tl .steps{gap:10px}
 
