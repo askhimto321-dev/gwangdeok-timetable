@@ -309,3 +309,13 @@ test("점검: 평가 문장 많음(3개 이상)", () => {
   assert.ok(checkRecordText(t).some(i => i.kind === "평가 문장 많음"));
   assert.ok(!checkRecordText("제안하여 포용적 태도가 돋보임.\n카드뉴스를 만들어 게시함.").some(i => i.kind === "평가 문장 많음"));
 });
+
+test("기간이 적힌 줄의 학기 표기는 점검에 걸리고 자동 고치기로 빠진다", () => {
+  const kind = text => checkRecordText(text).filter(issue => issue.kind === "학기 표기").map(issue => issue.match);
+  assert.deepEqual(kind("1학기 학급자치회 회장(2026.03.02.-2026.08.12.)으로서 회의를 이끎."), ["1학기"]);
+  assert.deepEqual(kind("2학기 또래멘토링(2026.08.13.-2027.02.28.)에서 후배를 도움."), ["2학기"]);
+  assert.deepEqual(kind("1, 2학기 학급자치회 부회장(2026.03.02.-2027.02.28.)으로서 행사를 준비함."), ["1, 2학기"]);
+  assert.deepEqual(kind("2학기 동안 또래멘토링에서 후배를 도움."), []);
+  assert.equal(autoFixRecordText("1학기 학급자치회 회장(2026.03.02.-2026.08.12.)으로서 회의를 이끎.\n2학기 동안 후배를 도움."),
+    "학급자치회 회장(2026.03.02.-2026.08.12.)으로서 회의를 이끎.\n2학기 동안 후배를 도움.");
+});
