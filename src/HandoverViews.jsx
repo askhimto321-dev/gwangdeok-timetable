@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarPlus, Check, ChevronRight, ClipboardCheck, Paperclip, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
-import { doneNow, doneBefore, toggleDonePatch, stepDate, SCHOOL_MONTHS } from "./handover.js";
+import { doneNow, doneBefore, toggleDonePatch, stepDate, SCHOOL_MONTHS, splitDrafts } from "./handover.js";
 import { findSteps, stepPeriods, stepsForPerson, stepTiming } from "./handoverBoard.js";
 import "./handoverViews.css";
 
@@ -149,7 +149,7 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
     const planner = onAddToPlanner && step.month > 0;
     return (planner || canEdit) && <div className="kh-detail-actions">
       {planner && <button type="button" data-kdn-bare className="kh-line" title={stepDate(step)}
-        onClick={()=>onAddToPlanner({date:stepDate(step),title:duty.text+" · "+(step.title||"할 일"),memo:step.detail})}>
+        onClick={()=>onAddToPlanner({date:stepDate(step),title:duty.text+" · "+(step.title||"할 일"),memo:splitDrafts(step.detail).body})}>
         <CalendarPlus size={16} aria-hidden="true"/>내 일정에 넣기</button>}
       {canEdit && <button type="button" data-kdn-bare data-kh-edit={step.id} className="kh-line" aria-label={headline(step)+" 단계 편집"} onClick={()=>start(step)}>
         <Pencil size={15} aria-hidden="true"/>단계 편집</button>}
