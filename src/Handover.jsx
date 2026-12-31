@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
-import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, memoGroups, splitDrafts, deptMembers } from "./handover.js";
+import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, memoGroups, splitDrafts, officialSpacing, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
 const fmtAt = iso => { if (!iso) return ""; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ""; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
@@ -867,14 +867,15 @@ function MustNote({ text }) {
 
 // 기안 예시: 필요한 때만 펴서 읽고 그대로 복사한다.
 function Draft({ title, text }) {
-  const [copied, setCopied] = React.useState("");
-  const copy = async () => { setCopied(await copyText([title, text].filter(Boolean).join("\n\n")) ? "복사했어요" : "복사하지 못했어요"); };
-  React.useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(""), 2000); return () => clearTimeout(t); }, [copied]);
+  const [copied, setCopied] = React.useState(null); // { what, ok }
+  const body = officialSpacing(text);
+  const copy = async (what, value) => setCopied({ what, ok: await copyText(value) });
+  React.useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(null), 2000); return () => clearTimeout(t); }, [copied]);
+  const button = (what, value) => { const now = copied?.what === what ? copied : null;
+    return <button type="button" data-kdn-bare className="kho-ghost" onClick={() => copy(what, value)}>{now?.ok ? <Check size={14}/> : <Copy size={14}/>}<span role="status">{!now ? `${what} 복사` : now.ok ? "복사했어요" : "복사하지 못했어요"}</span></button>; };
   return <details className="kho-draft">
     <summary><ChevronRight size={16} aria-hidden="true"/><span>기안 예시</span><b>{title}</b></summary>
-    <div><p>{text}</p>
-      <button type="button" data-kdn-bare className="kho-ghost" onClick={copy}>{copied === "복사했어요" ? <Check size={14}/> : <Copy size={14}/>}<span role="status">{copied || "기안 예시 복사"}</span></button>
-    </div>
+    <div><p>{body}</p><div className="kho-draft-copy">{title && button("제목", title)}{button("본문", body)}</div></div>
   </details>;
 }
 
@@ -1302,6 +1303,7 @@ const CSS = `
 .kho-draft summary svg{flex:none;transition:transform .15s ease-out}.kho-draft[open] summary svg{transform:rotate(90deg)}
 .kho-draft summary span{flex:none;font-weight:700;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
 .kho-draft>div{display:grid;gap:12px;justify-items:start;padding:12px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
+.kho-draft-copy{display:flex;flex-wrap:wrap;gap:8px}
 .kho-draft p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.kho-draft summary svg,.kho-must em svg{transition:none}}
 .kho-tl .steps{gap:10px}

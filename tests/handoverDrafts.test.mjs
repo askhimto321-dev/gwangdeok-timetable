@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { splitDrafts, memoGroups, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
+import { splitDrafts, officialSpacing, memoGroups, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
 
 const text = "- 결재라인 확인\n* 참고할 점\n[기안 예시] 운영 계획(안)\n1. 관련: ○○\n가. 일자\n\n[기안 예시] 수정안\n2. 수정 사유";
 
@@ -40,4 +40,12 @@ test("인계 메모: 평범한 글, 시각, 주소는 쪼개지 않는다", () =
   assert.deepEqual(memoGroups("점심시간 13:05에 모임\nhttps://example.com/a").flatMap(g => g.items.map(i => [i.term, i.text])), [["", "점심시간 13:05에 모임"], ["", "https://example.com/a"]]);
   assert.deepEqual(memoGroups(""), []);
   assert.deepEqual(memoGroups("1) 첫째\n2) 둘째")[0].items.map(i => i.text), ["첫째", "둘째"]);
+});
+
+test("기안 본문: 공문 띄어쓰기(가. 2칸, 1) 4칸, 붙임·끝.)를 맞춘다", () => {
+  assert.equal(officialSpacing("1. 관련: ○○\n2. 다음과 같이 품의합니다.\n가. 인원: 2명\n나. 비용: 총 ○원\n1) 1일차: ○원\n2) 2일차: ○원. 끝."),
+    "1. 관련: ○○\n2. 다음과 같이 품의합니다.\n  가. 인원: 2명\n  나. 비용: 총 ○원\n    1) 1일차: ○원\n    2) 2일차: ○원.  끝.");
+  assert.equal(officialSpacing("2. 공개합니다.\n붙임 1. 보고서 1부.\n2. 보고서 1부. 끝."), "2. 공개합니다.\n붙임  1. 보고서 1부.\n      2. 보고서 1부.  끝.");
+  assert.equal(officialSpacing("  가. 이미 띄운 줄"), "  가. 이미 띄운 줄");
+  assert.equal(officialSpacing("보도일시: ○\n\n◦ 장소: ○"), "보도일시: ○\n\n◦ 장소: ○");
 });
