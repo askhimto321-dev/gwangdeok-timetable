@@ -104,12 +104,14 @@ export const safeUrl = url => { const v = String(url || "").trim(); if (!v) retu
 // 업무 이름으로 맞는 예시 타임라인(선생님이 고쳐 쓰는 초안)
 export function stepTemplate(dutyText = "") {
   if (/따라\s*체험/.test(dutyText)) return [
-    newStep({ title: "운영 계획 수립", detail: "작년 운영 결과와 개선점 확인, 계획서와 예산안 작성, 학년협의회 협의" }),
+    newStep({ title: "운영 계획 수립과 기안", caution: "결재 뒤 학생 수나 지도교사가 바뀌면 수정안으로 다시 기안합니다.", detail: "작년 운영 결과와 개선점 확인, 계획서와 예산안 작성, 학년협의회 협의" }),
     newStep({ title: "학생 희망 분야 조사", detail: "희망 진로 분야 조사(설문), 분야별 인원 정리" }),
     newStep({ title: "체험처 섭외 및 협조", detail: "체험처 연락과 일정 조율, 협조 공문, 체험처 목록 정리" }),
     newStep({ title: "사전 준비", detail: "학생 배정과 명단, 가정통신문(학부모 동의), 사전교육과 안전교육, 보험과 이동 계획" }),
+    newStep({ title: "물품 품의", detail: "운영 물품과 평가회 물품을 각각 기안", caution: "품의 목적이 다르므로 운영 물품과 평가회 물품을 한 기안에 섞지 않습니다." }),
     newStep({ title: "체험 실시", detail: "당일 인솔과 출결 확인, 비상 연락 체계" }),
     newStep({ title: "사후 활동", detail: "소감문 수합, 결과물 정리" }),
+    newStep({ title: "보도자료 작성", detail: "교육지원청 보도자료 양식에 일시·장소·대상과 활동 내용, 사진 정리" }),
     newStep({ title: "결과 공유(팜플렛 제작)", detail: "평가회 영상 대신 분야별 팜플렛을 제작해 공유" }),
     newStep({ title: "생기부 기재 자료 정리", detail: "진로활동 특기사항 자료(행사 세특 파일) 작성과 담임 배부" }),
     newStep({ title: "결과 보고 및 정산", detail: "결과 보고서 작성, 예산 정산" }),
@@ -212,7 +214,7 @@ export function taskAsText(task, title = "", whoLabel = () => "") {
     for (const group of groupSteps(t.steps)) {
       for (const step of group.steps) {
         const person = whoLabel(step.who);
-        const detail = step.detail.replace(/\n+/g, " ");
+        const detail = splitDrafts(step.detail).body.replace(/\n+/g, " ");
         const urls = step.links.map(link => link.url).join(", ");
         lines.push(`${group.label}${step.when ? ` ${step.when}` : ""} ${doneNow(step) ? "✓ " : ""}${person ? `[${person}] ` : ""}${step.title}${detail ? ` - ${detail}` : ""}${urls ? ` (${urls})` : ""}`);
         if (step.caution.trim()) lines.push(`  유의사항: ${step.caution.trim()}`);
@@ -252,6 +254,18 @@ export function formatDetail(text = "") {
     });
   });
   return out;
+}
+
+// 단계 내용 끝에 붙인 기안문 예시: '[기안 예시] 제목' 줄부터 다음 예시(또는 글 끝)까지가 한 건이에요.
+// 할 일과 섞여 길어지지 않게 화면에서는 따로 접어 두고 그대로 복사해 씁니다.
+export function splitDrafts(text = "") {
+  const body = []; const drafts = [];
+  String(text || "").replace(/\r/g, "").split("\n").forEach(line => {
+    const m = line.match(/^\s*\[기안\s*예시\]\s*(.*)$/);
+    if (m) drafts.push({ title: m[1].trim(), lines: [] });
+    else (drafts.at(-1)?.lines || body).push(line);
+  });
+  return { body: body.join("\n").trim(), drafts: drafts.map(d => ({ title: d.title, text: d.lines.join("\n").trim() })).filter(d => d.text) };
 }
 
 // 부서 선생님: 'N학년부'는 학년이 N으로 지정된 선생님(학년·담임 학년·학년부장 학년) 자동 포함,

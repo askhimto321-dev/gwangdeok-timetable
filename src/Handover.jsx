@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
-import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, deptMembers } from "./handover.js";
+import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, splitDrafts, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
 const fmtAt = iso => { if (!iso) return ""; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ""; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
@@ -315,7 +315,7 @@ function AssignPanel({ data, dept, teachers, onAssign, onMembers, onClose, onOpe
 function printHandover({ duty, dept, roleLabel, owner, task, whoLabel, siblings = [] }) {
   const win = window.open("", "_blank"); if (!win) return;
   const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const detail = text => { const out = []; let ul = []; const flush = () => { if (ul.length) { out.push(`<ul>${ul.join("")}</ul>`); ul = []; } }; formatDetail(text).forEach(b => { if (b.type === "li") ul.push(`<li>${esc(b.text)}</li>`); else { flush(); out.push(b.type === "note" ? `<p class="note">※ ${esc(b.text)}</p>` : `<p>${esc(b.text)}</p>`); } }); flush(); return out.join(""); };
+  const detail = text => { const out = []; let ul = []; const flush = () => { if (ul.length) { out.push(`<ul>${ul.join("")}</ul>`); ul = []; } }; const { body, drafts } = splitDrafts(text); formatDetail(body).forEach(b => { if (b.type === "li") ul.push(`<li>${esc(b.text)}</li>`); else { flush(); out.push(b.type === "note" ? `<p class="note">※ ${esc(b.text)}</p>` : `<p>${esc(b.text)}</p>`); } }); flush(); drafts.forEach(d => out.push(`<div class="draft"><b>기안 예시${d.title ? ` · ${esc(d.title)}` : ""}</b>${esc(d.text)}</div>`)); return out.join(""); };
   const brief = [["업무 요약", task.summary], ["꼭 알아둘 것", task.must], ["달라진 점 · 내년 제안", task.changes]].filter(([, v]) => String(v || "").trim());
   const groups = groupSteps(task.steps);
   const links = [...task.links.map(l => `<li><b>${esc(l.label || linkKind(l.url).label)}</b> <span>${esc(l.url)}</span></li>`), ...task.files.map(f => `<li><b>${esc(fileTitle(f))}</b> <span>(사이트 첨부파일)</span></li>`)];
@@ -327,7 +327,7 @@ function printHandover({ duty, dept, roleLabel, owner, task, whoLabel, siblings 
   .parts{display:flex;gap:8px}.parts div{flex:1;padding:6px 10px;border:1px solid #c7d7fe;border-radius:6px;background:#f5f8ff;font-size:9.5pt}
   table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:7px 8px;border-bottom:1px solid #e7e5e0}td.m{width:58px;font-weight:800;white-space:nowrap}td.c{width:22px;text-align:center}
   .tt{font-weight:800}.tt em{font-style:normal;font-weight:600;color:#5b606b;font-size:9pt;margin-left:6px}.who{display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;background:#eef2ff;color:#1d4ed8;font-size:8.5pt;font-weight:800}
-  ul{margin:3px 0 0;padding-left:18px}li{margin:1px 0}p{margin:3px 0 0}.note{color:#854d0e;font-size:9.5pt}.lk{font-size:9pt;color:#5b606b;word-break:break-all}
+  ul{margin:3px 0 0;padding-left:18px}li{margin:1px 0}p{margin:3px 0 0}.note{color:#854d0e;font-size:9.5pt}.draft{margin:5px 0 0;padding:7px 9px;border:1px solid #d8d4cb;border-radius:6px;font-size:9pt;white-space:pre-wrap}.draft b{display:block}.lk{font-size:9pt;color:#5b606b;word-break:break-all}
   .links li span{color:#5b606b;font-size:9pt;word-break:break-all}footer{margin-top:16px;font-size:8.5pt;color:#8a8f99}
   </style></head><body>
   <header><h1>${esc(duty.text)}</h1><p>${esc(dept?.name || "")} · ${esc(roleLabel)} · ${esc(owner ? `${owner} 선생님` : "담당 미정")}${task.updatedAt ? ` · 마지막 수정 ${esc(new Date(task.updatedAt).toLocaleDateString("ko-KR"))}` : ""}</p></header>
@@ -709,7 +709,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
             ? <StepEdit key={step.id} step={step} people={people} onChange={patch => editStep(step.id, patch)} onMove={dir => moveStep(step.id, dir)} onDup={() => dupStep(step.id)} onRemove={() => window.confirm("이 단계를 지울까요?") && edit(t => ({ ...t, steps: t.steps.filter(s => s.id !== step.id) }))} onUpload={(list, labels) => upload(list, step.id, labels)} showToast={showToast} />
             : <article key={step.id} data-next={step === next || undefined} className={`kho-step${doneNow(step) ? " done" : ""}`}>
               <button type="button" data-kdn-bare className="ck" disabled={!canEdit} aria-label={`${step.title || "단계"} 올해 완료`} aria-pressed={doneNow(step)} title={canEdit ? (doneNow(step) ? "올해 끝냄 취소" : "올해 끝냄") : ""} onClick={() => editStep(step.id, toggleDonePatch(step))}>{doneNow(step) && <Check size={12} />}</button>
-              <div className="bd"><div className="hl"><b className="tt">{step === next && <span className="ho-next">다음 할 일</span>}{step.title || "(제목 없음)"}</b><span className="mt">{doneNow(step) && <span className="ho-done">완료</span>}{step.who && whoLabel(step.who) ? <span className={`kho-who t${step.who === "all" ? "a" : personOf(step.who)?.tone ?? 0}`}>{whoLabel(step.who)}</span> : null}{step.when && <StepWhen step={step}/>}{doneBefore(step) && <em className="kho-last" title={`${step.doneYear}학년도에 끝냈어요(올해 진행에는 넣지 않아요)`}>{step.doneYear} 끝냄</em>}{onAddToPlanner && step.month > 0 && <button type="button" data-kdn-bare className="kho-cal" title={`내 일정에 넣기 (${stepDate(step)})`} onClick={() => onAddToPlanner({ date: stepDate(step), title: `${duty.text} · ${step.title || "할 일"}`, memo: step.detail })}><CalendarPlus size={13} /> 내 일정</button>}</span></div>{step.detail ? <Detail text={step.detail} /> : null}
+              <div className="bd"><div className="hl"><b className="tt">{step === next && <span className="ho-next">다음 할 일</span>}{step.title || "(제목 없음)"}</b><span className="mt">{doneNow(step) && <span className="ho-done">완료</span>}{step.who && whoLabel(step.who) ? <span className={`kho-who t${step.who === "all" ? "a" : personOf(step.who)?.tone ?? 0}`}>{whoLabel(step.who)}</span> : null}{step.when && <StepWhen step={step}/>}{doneBefore(step) && <em className="kho-last" title={`${step.doneYear}학년도에 끝냈어요(올해 진행에는 넣지 않아요)`}>{step.doneYear} 끝냄</em>}{onAddToPlanner && step.month > 0 && <button type="button" data-kdn-bare className="kho-cal" title={`내 일정에 넣기 (${stepDate(step)})`} onClick={() => onAddToPlanner({ date: stepDate(step), title: `${duty.text} · ${step.title || "할 일"}`, memo: splitDrafts(step.detail).body })}><CalendarPlus size={13} /> 내 일정</button>}</span></div>{step.detail ? <Detail text={step.detail} /> : null}
                 {step.caution && <p><b>유의사항</b> {step.caution}</p>}{step.result && <p><b>완료 기준</b> {step.result}</p>}
                 {(step.links.length > 0 || step.files.length > 0) && <Chips links={step.links} files={step.files} showToast={showToast} />}</div>
             </article>)}</div>
@@ -841,15 +841,29 @@ function DetailText({ text }) {
       : <mark key={i}>{part}</mark>);
 }
 
+// 기안 예시: 필요한 때만 펴서 읽고 그대로 복사한다.
+function Draft({ title, text }) {
+  const [copied, setCopied] = React.useState("");
+  const copy = async () => { setCopied(await copyText([title, text].filter(Boolean).join("\n\n")) ? "복사했어요" : "복사하지 못했어요"); };
+  React.useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(""), 2000); return () => clearTimeout(t); }, [copied]);
+  return <details className="kho-draft">
+    <summary><ChevronRight size={16} aria-hidden="true"/><span>기안 예시</span><b>{title}</b></summary>
+    <div><p>{text}</p>
+      <button type="button" data-kdn-bare className="kho-ghost" onClick={copy}>{copied === "복사했어요" ? <Check size={14}/> : <Copy size={14}/>}<span role="status">{copied || "기안 예시 복사"}</span></button>
+    </div>
+  </details>;
+}
+
 function Detail({ text }) {
-  const blocks = formatDetail(text);
+  const { body, drafts } = splitDrafts(text);
+  const blocks = formatDetail(body);
   const out = []; let list = null;
   blocks.forEach((b, i) => {
     if (b.type === "li") { if (!list) { list = []; out.push(<ul key={`u${i}`} className="dl">{list}</ul>); } list.push(<li key={i} data-enum={b.marker !== "•" || undefined}><span className="mk">{b.marker}</span><span><DetailText text={b.text}/></span></li>); return; }
     list = null;
-    out.push(b.type === "note" ? <p key={i} className="dn"><Info size={15} aria-hidden="true"/><span><strong>참고</strong><DetailText text={b.text}/></span></p> : <p key={i} className="dp"><DetailText text={b.text}/></p>);
+    out.push(b.type === "note" ? <p key={i} className="dn"><Info size={15} aria-hidden="true"/><span><strong>참고</strong><span><DetailText text={b.text}/></span></span></p> : <p key={i} className="dp"><DetailText text={b.text}/></p>);
   });
-  return <div className="kho-detail">{out}</div>;
+  return <div className="kho-detail">{out}{drafts.map((d, i) => <Draft key={`d${i}`} {...d}/>)}</div>;
 }
 
 function StepWhen({ step }) {
@@ -1233,6 +1247,16 @@ const CSS = `
 .kho-detail .dl .mk{font-weight:800;color:var(--kdn-muted,#8a8f99);font-size:13px}
 .kho-detail .dn{margin:0;display:flex;gap:6px;align-items:flex-start;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,#ca8a04 12%,var(--kdn-surface,#fff));border:1px solid color-mix(in srgb,#ca8a04 32%,transparent);color:#854d0e;font-size:13px;font-weight:600;line-height:1.55}
 .kho-detail .dn svg{flex:none;margin-top:3px}
+.kho-draft{max-width:var(--kh-measure,78ch);border:1px solid var(--line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--paper,var(--kdn-surface,#fff));color:var(--ink,var(--kdn-ink,#17181d))}
+.kho-draft summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;cursor:pointer;list-style:none;font-size:15px;line-height:1.45;border-radius:10px}
+.kho-draft summary::-webkit-details-marker{display:none}
+.kho-draft summary:hover{background:var(--soft,var(--kho-soft))}
+.kho-draft summary:focus-visible{outline:3px solid var(--blue,#205892);outline-offset:2px}
+.kho-draft summary svg{flex:none;transition:transform .15s ease-out}.kho-draft[open] summary svg{transform:rotate(90deg)}
+.kho-draft summary span{flex:none;font-weight:700;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
+.kho-draft>div{display:grid;gap:12px;justify-items:start;padding:12px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
+.kho-draft p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.kho-draft summary svg{transition:none}}
 .kho-tl .steps{gap:10px}
 
 
