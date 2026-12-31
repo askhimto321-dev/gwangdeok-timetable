@@ -256,6 +256,26 @@ export function formatDetail(text = "") {
   return out;
 }
 
+// 인계 메모(주의 사항·업무 요약·변경)를 읽기 좋게 나눠요. 빈 줄은 묶음, 아래에 항목이 딸린 첫 줄은 묶음 제목,
+// '담당교사: 하는 일'처럼 짧은 말 뒤의 쌍점은 이름과 설명, 항목 아래 '1) '은 딸린 항목입니다.
+export function memoGroups(text = "") {
+  const item = t => { const m = t.match(/^([^:：]{1,34})[:：]\s+(.+)$/); return m ? { term: m[1].trim(), text: m[2].trim() } : { term: "", text: t }; };
+  return String(text || "").replace(/\r/g, "").split(/\n\s*\n/).map(block => {
+    const lines = block.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^(\d{1,2}[).]|[-•·▪◦])\s+(.*)$/);
+      return { mark: !m ? "" : /^\d/.test(m[1]) ? "no" : "dot", text: m ? m[2] : l };
+    });
+    const titled = lines.length > 1 && !lines[0].mark && !!lines[1].mark;
+    const items = [];
+    lines.slice(titled ? 1 : 0).forEach(l => {
+      const parent = items.at(-1);
+      if (l.mark === "no" && parent?.mark === "dot") parent.sub.push(item(l.text));
+      else items.push({ mark: l.mark, ...(l.mark ? item(l.text) : { term: "", text: l.text }), sub: [] });
+    });
+    return { title: titled ? lines[0].text : "", items };
+  }).filter(g => g.title || g.items.length);
+}
+
 // 단계 내용 끝에 붙인 기안문 예시: '[기안 예시] 제목' 줄부터 다음 예시(또는 글 끝)까지가 한 건이에요.
 // 할 일과 섞여 길어지지 않게 화면에서는 따로 접어 두고 그대로 복사해 씁니다.
 export function splitDrafts(text = "") {

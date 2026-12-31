@@ -19,10 +19,10 @@ import StartPanel from "./StartPanel.jsx";
 import { isNewUi } from "./uiMode.js";
 import React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Dot, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
-import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, splitDrafts, deptMembers } from "./handover.js";
+import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, memoGroups, splitDrafts, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
 const fmtAt = iso => { if (!iso) return ""; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ""; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
@@ -530,7 +530,7 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
   useWorkSummary("z-handover", task ? `최근 업무 · ${task.steps.filter(s=>doneNow(s)).length}/${task.steps.length}단계 완료` : "");
   if (!task) return <div className="kho-task"><LoadState title="업무 내용" error={readFailed && "연결을 확인하고 다시 불러오세요."} onRetry={retry} compact/></div>;
   const brief = [["summary", "업무 요약", "무엇을, 누구와, 언제 하는 업무인지", Info], ["must", "주의 사항", "놓치면 안 되는 점, 연락처", AlertTriangle], ["changes", "변경·제안", "예: 평가회 영상 대신 팜플렛 제작", FilePenLine]];
-  const filledBrief = brief.filter(([k]) => task[k].trim());
+  const openBrief = brief.filter(([k]) => k !== "must" && task[k].trim()); // 주의 사항은 따로 접고 펴는 칸으로 늘 보여요
   const fileCount = task.links.length + task.files.length;
   const materials = task.steps.filter(s => s.files.length || s.links.length);
   const allFiles = fileCount + materials.reduce((n,s) => n + s.files.length + s.links.length, 0);
@@ -581,9 +581,9 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
       }
     }}/>;
   const split = siblings.length > 1;
-  const toggleBrief = split && desktop ? `업무 분담 ${siblings.length}건${filledBrief.length ? " · 인계 메모" : ""}` : "인계 메모";
+  const toggleBrief = split && desktop ? `업무 분담 ${siblings.length}건${openBrief.length ? " · 인계 메모" : ""}` : "인계 메모";
   const briefAction = compactNotes ? "펼치기" : "접기";
-  const sharedNotes = !documentView && !editing && ((desktop && split) || (tab === "timeline" && filledBrief.some(([key]) => !desktop || key !== "must")));
+  const sharedNotes = !documentView && !editing && ((desktop && split) || (tab === "timeline" && openBrief.length > 0));
   const shareLink = () => { const u = new URL(window.location.origin + window.location.pathname); u.searchParams.set(LINK_PARAM, duty.id); return u.toString(); };
   const tabs = [["timeline", "진행 단계", visibleSteps.length, ClipboardList], ["files", "자료", allFiles, Paperclip], ["comments", "코멘트", task.comments.length, MessageSquare]];
 
@@ -653,10 +653,10 @@ function TaskPanel({ widen, focusTarget, pendingEditors, data, duty, role, dept,
       </div>; })}</div>
     </section>}
 
-    {!documentView && (editing || (filledBrief.length > 0 && (tab === "timeline" || (desktop && split)) &&
-      (!compactNotes || (desktop && task.must.trim())))) && <section className="ho-notes" aria-label="인계 메모">
-      {(editing ? brief : compactNotes ? filledBrief.filter(([k]) => k === "must") : filledBrief).map(([k, label, ph, Icon]) => <div key={k} className={`k-${k}`}><b><Icon size={14} /> {label}</b>
-        {editing ? <AutoText label={label} value={task[k]} placeholder={ph} onChange={v => edit(t => ({ ...t, [k]: v }))} /> : <p>{task[k]}</p>}</div>)}
+    {!documentView && !editing && task.must.trim() && (tab === "timeline" || (desktop && split)) && <MustNote text={task.must}/>}
+    {!documentView && (editing || (openBrief.length > 0 && !compactNotes && (tab === "timeline" || (desktop && split)))) && <section className="ho-notes" aria-label="인계 메모">
+      {(editing ? brief : openBrief).map(([k, label, ph, Icon]) => <div key={k} className={`k-${k}`}><b><Icon size={14} /> {label}</b>
+        {editing ? <AutoText label={label} value={task[k]} placeholder={ph} onChange={v => edit(t => ({ ...t, [k]: v }))} /> : <Memo text={task[k]}/>}</div>)}
     </section>}
 
     <section className="kho-card">
@@ -824,7 +824,7 @@ function DetailEditor({ value, onChange }) {
   };
   return <div className="kho-de">
     {rows.map((r, i) => <div key={r.id} className={`row k-${r.type}`}>
-      <button type="button" data-kdn-bare className="kind" title={`${ROW_KINDS[r.type].label} · 눌러서 바꾸기`} onClick={() => commit(rows.map((x, k) => (k === i ? { ...x, type: ROW_KINDS[x.type].next } : x)))}>{r.type === "li" ? (r.marker && r.marker !== "•" ? <span className="mk">{r.marker}</span> : <Dot size={18} />) : r.type === "note" ? <Lightbulb size={13} /> : <AlignLeft size={13} />}</button>
+      <button type="button" data-kdn-bare className="kind" title={`${ROW_KINDS[r.type].label} · 눌러서 바꾸기`} onClick={() => commit(rows.map((x, k) => (k === i ? { ...x, type: ROW_KINDS[x.type].next } : x)))}>{r.type === "li" ? <span className="mk">{rows.slice(0, i + 1).filter(x => x.type === "li").length}</span> : r.type === "note" ? <Lightbulb size={13} /> : <AlignLeft size={13} />}</button>
       <AutoText inputRef={el => { refs.current[r.id] = el; }} value={r.text} placeholder={r.type === "note" ? "참고 메모(주의할 점, 팁)" : r.type === "p" ? "문장" : i === 0 ? "세부 항목을 적고 Enter" : "세부 항목"} onChange={v => { const next = rows.map((x, k) => (k === i ? { ...x, text: v.replace(/\n/g, " ") } : x)); commit(next); }} onKeyDown={e => onKey(e, i)} onPaste={e => onPaste(e, i)} />
       {rows.length > 1 && <button type="button" data-kdn-bare className="rm" title="이 줄 지우기" onClick={() => commit(rows.filter((_, k) => k !== i))}><X size={12} /></button>}
     </div>)}
@@ -839,6 +839,30 @@ function DetailText({ text }) {
     i % 2 === 0 ? part : part.startsWith("(") && !/중요|필수|금지|불가|(?:\s|[(])[X×✕]\s*\)/iu.test(part)
       ? <span className="ho-context" key={i}>{part}</span>
       : <mark key={i}>{part}</mark>);
+}
+
+// 인계 메모 글: 묶음 제목, 이름·설명, 딸린 항목으로 나눠 보여 줘요.
+function MemoRows({ items }) {
+  return <div role="list" className="mm-rows">{items.map((x, i) => <div role="listitem" key={i} className={x.term ? "mm-row" : "mm-row whole"} data-dot={x.mark === "dot" && !x.term ? "" : undefined}>
+    {x.term && <b>{x.term}</b>}<span>{x.text}</span>{x.sub?.length > 0 && <MemoRows items={x.sub}/>}</div>)}</div>;
+}
+function Memo({ text }) {
+  return <div className="kho-memo">{memoGroups(text).map((g, i) => <section key={i}>{g.title && <h4>{g.title}</h4>}<MemoRows items={g.items}/></section>)}</div>;
+}
+// 주의 사항: 한 줄이면 그대로, 길면 한 줄로 접어 두고 눌러서 펴요. 편 채로 두면 이 기기에서 기억합니다.
+const MUST_OPEN_KEY = "kd_handover_must_open";
+function MustNote({ text }) {
+  const [open, setOpen] = React.useState(() => { try { return localStorage.getItem(MUST_OPEN_KEY) === "1"; } catch { return false; } });
+  const label = <><AlertTriangle size={16} aria-hidden="true"/><b>주의 사항</b></>;
+  if (!text.trim().includes("\n")) return <div className="kho-must one">{label}<p>{text.trim()}</p></div>;
+  const groups = memoGroups(text);
+  const titles = groups.map(g => g.title).filter(Boolean);
+  const hint = titles.length ? titles.join(", ") : groups[0]?.items[0]?.text || "";
+  const toggle = () => setOpen(v => { try { localStorage.setItem(MUST_OPEN_KEY, v ? "0" : "1"); } catch { /* 저장소를 못 쓰면 이번 화면에서만 */ } return !v; });
+  return <section className="kho-must" aria-label="주의 사항">
+    <button type="button" data-kdn-bare aria-expanded={open} onClick={toggle}>{label}<span className="hint">{open ? "" : hint}</span><em>{open ? "접기" : "펼치기"}<ChevronDown size={16} aria-hidden="true"/></em></button>
+    {open && <Memo text={text}/>}
+  </section>;
 }
 
 // 기안 예시: 필요한 때만 펴서 읽고 그대로 복사한다.
@@ -857,9 +881,9 @@ function Draft({ title, text }) {
 function Detail({ text }) {
   const { body, drafts } = splitDrafts(text);
   const blocks = formatDetail(body);
-  const out = []; let list = null;
+  const out = []; let list = null, no = 0; // 적은 표시(ⓐ·①·-)가 섞여 있어도 1, 2, 3으로 이어서 보여 줘요
   blocks.forEach((b, i) => {
-    if (b.type === "li") { if (!list) { list = []; out.push(<ul key={`u${i}`} className="dl">{list}</ul>); } list.push(<li key={i} data-enum={b.marker !== "•" || undefined}><span className="mk">{b.marker}</span><span><DetailText text={b.text}/></span></li>); return; }
+    if (b.type === "li") { if (!list) { list = []; out.push(<ul key={`u${i}`} className="dl">{list}</ul>); } list.push(<li key={i}><span className="mk">{++no}</span><span><DetailText text={b.text}/></span></li>); return; }
     list = null;
     out.push(b.type === "note" ? <p key={i} className="dn"><Info size={15} aria-hidden="true"/><span><strong>참고</strong><span><DetailText text={b.text}/></span></span></p> : <p key={i} className="dp"><DetailText text={b.text}/></p>);
   });
@@ -1247,6 +1271,29 @@ const CSS = `
 .kho-detail .dl .mk{font-weight:800;color:var(--kdn-muted,#8a8f99);font-size:13px}
 .kho-detail .dn{margin:0;display:flex;gap:6px;align-items:flex-start;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,#ca8a04 12%,var(--kdn-surface,#fff));border:1px solid color-mix(in srgb,#ca8a04 32%,transparent);color:#854d0e;font-size:13px;font-weight:600;line-height:1.55}
 .kho-detail .dn svg{flex:none;margin-top:3px}
+.kho-must{margin:10px 0 2px;border:1px solid color-mix(in srgb,var(--attention,#934900) 26%,var(--paper,#fff));border-radius:10px;background:var(--paper,var(--kdn-surface,#fff));color:var(--ink,var(--kdn-ink,#17181d))}
+.kho-must>button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.kho-must>button:hover{background:color-mix(in srgb,var(--attention,#934900) 6%,transparent)}
+.kho-must>button:focus-visible{outline:3px solid var(--blue,#205892);outline-offset:2px}
+.kho-must>button>svg,.kho-must.one>svg{flex:none;color:var(--attention,#934900)}
+.kho-must>button>b,.kho-must.one>b{flex:none;font-weight:700;color:var(--attention,#934900)}
+.kho-must .hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--quiet,var(--kdn-muted,#5b606b))}
+.kho-must em{flex:none;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:14px;font-weight:600;color:var(--quiet,var(--kdn-muted,#5b606b))}
+.kho-must em svg{transition:transform .15s ease-out}.kho-must [aria-expanded=true] em svg{transform:rotate(180deg)}
+.kho-must.one{display:flex;align-items:baseline;gap:8px;padding:10px 14px;font-size:15px;line-height:1.55}.kho-must.one>svg{align-self:center}.kho-must.one p{margin:0;min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.kho-must>.kho-memo{padding:14px 16px 18px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
+.kho-memo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px 40px;font-size:15px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.kho-memo section{min-width:0}
+.kho-memo h4{margin:0 0 8px;font-size:15px;font-weight:720;line-height:1.4}
+.kho-memo .mm-rows{display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr);gap:7px 14px;align-content:start}
+.kho-memo .mm-row{display:contents}
+.kho-memo .mm-row>b{font-weight:650}
+.kho-memo .mm-row>span{font-weight:450;max-width:68ch}
+.kho-memo .whole>span,.kho-memo .mm-row>.mm-rows{grid-column:1/-1}
+.kho-memo .whole[data-dot]>span{position:relative;padding-left:14px}
+.kho-memo .whole[data-dot]>span::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--quiet,#5b606b)}
+.kho-memo .mm-row>.mm-rows{margin:-1px 0 3px;padding:9px 12px;margin-left:14px;border-radius:8px;background:var(--soft,var(--kho-soft));gap:5px 12px}
+@media (max-width:600px){.kho-memo{gap:18px}.kho-memo .mm-rows{grid-template-columns:minmax(0,1fr);gap:10px}.kho-memo .mm-row{display:block}.kho-memo .mm-row>b,.kho-memo .mm-row>span{display:block}.kho-memo .mm-row>.mm-rows{margin-top:8px}}
 .kho-draft{max-width:var(--kh-measure,78ch);border:1px solid var(--line,var(--kdn-line,#e2dfd8));border-radius:10px;background:var(--paper,var(--kdn-surface,#fff));color:var(--ink,var(--kdn-ink,#17181d))}
 .kho-draft summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;cursor:pointer;list-style:none;font-size:15px;line-height:1.45;border-radius:10px}
 .kho-draft summary::-webkit-details-marker{display:none}
@@ -1256,7 +1303,7 @@ const CSS = `
 .kho-draft summary span{flex:none;font-weight:700;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
 .kho-draft>div{display:grid;gap:12px;justify-items:start;padding:12px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
 .kho-draft p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
-@media (prefers-reduced-motion:reduce){.kho-draft summary svg{transition:none}}
+@media (prefers-reduced-motion:reduce){.kho-draft summary svg,.kho-must em svg{transition:none}}
 .kho-tl .steps{gap:10px}
 
 

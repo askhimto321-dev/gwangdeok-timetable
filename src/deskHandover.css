@@ -117,7 +117,7 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     & .ho-notes { border:0; padding:7px 0 4px; }
     & .ho-notes > div { grid-template-columns:96px minmax(0,1fr); padding:5px 10px; align-items:baseline; }
     & .ho-notes .k-must { background:var(--notice); }
-    & .ho-notes b { font-weight:600; }
+    & .ho-notes > div > b { font-weight:600; }
     & .ho-notes p { font-size:16px; font-weight:450; line-height:1.6; }
     & .ho-notes textarea { font-size:16px; min-height:40px; padding:7px 10px; }
     & .kho-task[data-editing] .ho-notes > div { padding-block:4px; }
@@ -249,9 +249,9 @@ html:root[data-kd-ui] body .kdn-app div.kho.ho-work {
     & .ho-title h2 { font-size:23px; font-weight:750; }
     & .ho-progress progress { width:94px; height:8px; }
     & .ho-notes > div { border:1px solid transparent; border-radius:8px; }
-    & .ho-notes b { font-size:15px; font-weight:660; }
-    & .ho-notes .k-summary b { color:var(--blue); }
-    & .ho-notes .k-changes b { color:var(--accent); }
+    & .ho-notes > div > b { font-size:15px; font-weight:660; }
+    & .ho-notes .k-summary > b { color:var(--blue); }
+    & .ho-notes .k-changes > b { color:var(--accent); }
     & .ho-notes .k-must {
       background:color-mix(in srgb,#ffb02f 17%,var(--paper));
       border-color:color-mix(in srgb,var(--attention) 34%,var(--paper));

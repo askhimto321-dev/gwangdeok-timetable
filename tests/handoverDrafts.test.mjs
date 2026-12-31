@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { splitDrafts, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
+import { splitDrafts, memoGroups, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
 
 const text = "- 결재라인 확인\n* 참고할 점\n[기안 예시] 운영 계획(안)\n1. 관련: ○○\n가. 일자\n\n[기안 예시] 수정안\n2. 수정 사유";
 
@@ -27,4 +27,17 @@ test("따라체험 예시: 운영 물품과 평가회 물품을 나누고 보도
   const steps = stepTemplate("따라체험(꿈따라 세상 속으로) 1");
   assert.match(steps.find(s => s.title === "물품 품의").caution, /운영 물품과 평가회 물품/);
   assert.ok(steps.some(s => /보도자료/.test(s.title)));
+});
+
+test("인계 메모: 묶음 제목, 이름·설명, 딸린 항목으로 나눈다", () => {
+  const g = memoGroups("역할 구분\n· 담당교사: 기안합니다.\n· 행정실: 협조합니다.\n\n품의\n· 품의는 나눠 기안합니다.\n  1) 활동비: 한 건으로\n  2) 물품비: 따로");
+  assert.deepEqual(g.map(x => x.title), ["역할 구분", "품의"]);
+  assert.deepEqual(g[0].items.map(x => [x.term, x.text]), [["담당교사", "기안합니다."], ["행정실", "협조합니다."]]);
+  assert.deepEqual(g[1].items[0].sub, [{ term: "활동비", text: "한 건으로" }, { term: "물품비", text: "따로" }]);
+});
+
+test("인계 메모: 평범한 글, 시각, 주소는 쪼개지 않는다", () => {
+  assert.deepEqual(memoGroups("점심시간 13:05에 모임\nhttps://example.com/a").flatMap(g => g.items.map(i => [i.term, i.text])), [["", "점심시간 13:05에 모임"], ["", "https://example.com/a"]]);
+  assert.deepEqual(memoGroups(""), []);
+  assert.deepEqual(memoGroups("1) 첫째\n2) 둘째")[0].items.map(i => i.text), ["첫째", "둘째"]);
 });

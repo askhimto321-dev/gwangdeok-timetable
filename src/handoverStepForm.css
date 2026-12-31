@@ -58,15 +58,13 @@ html:root body .kho .ho-step-form {
   & .hsf-check span { display:grid; place-items:center; width:18px; height:18px; border:1px solid currentColor; border-radius:5px; }
   & .hsf-check[aria-pressed=true] { color:var(--hsf-key); }
   & .hsf-check[aria-pressed=true] span { color:var(--paper); background:var(--hsf-key); border-color:var(--hsf-key); }
-  & .hsf-grid .kho-de { padding:0; gap:6px; background:transparent; counter-reset:procedure; }
+  & .hsf-grid .kho-de { padding:0; gap:6px; background:transparent; }
   & .kho-de .row { gap:7px; grid-template-columns:26px minmax(0,1fr) 22px; }
   & .kho-de .row .kind {
     background:var(--hsf-tint); color:var(--hsf-key); width:26px; height:26px;
     padding:0; margin-top:5px; border-radius:50%;
   }
-  & .kho-de .row.k-li { counter-increment:procedure; }
-  & .kho-de .k-li .kind:not(:has(.mk)) svg { display:none; }
-  & .kho-de .k-li .kind:not(:has(.mk))::before { content:counter(procedure); font-size:13px; font-weight:700; }
+  & .kho-de .k-li .mk { font-size:13px; font-weight:700; }
   & .kho-de .row .rm { opacity:1; color:var(--quiet); padding:0; height:38px; }
   & .kho-de .adds { padding-left:26px; }
   & .kho-de .adds button { padding-inline:6px; color:var(--hsf-key); font-size:13px; }
