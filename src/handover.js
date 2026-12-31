@@ -288,6 +288,13 @@ export function splitDrafts(text = "") {
   return { body: body.join("\n").trim(), drafts: drafts.map(d => ({ title: d.title, text: d.lines.join("\n").trim() })).filter(d => d.text) };
 }
 
+// 편집할 때는 할 일과 기안 예시를 나눠 고쳐요. 예시는 빈 줄과 번호까지 적힌 그대로 둡니다.
+export function detachDrafts(text = "") {
+  const lines = String(text || "").replace(/\r/g, "").split("\n");
+  const at = lines.findIndex(line => /^\s*\[기안\s*예시\]/.test(line));
+  return at < 0 ? { body: lines.join("\n"), drafts: "" } : { body: lines.slice(0, at).join("\n"), drafts: lines.slice(at).join("\n") };
+}
+
 // 기안창에 그대로 붙이도록 공문 띄어쓰기를 맞춰요: '가.' 앞 2칸, '1)' 앞 4칸, '가)' 앞 6칸, '붙임' 뒤와 '끝.' 앞 2칸.
 export function officialSpacing(text = "") {
   let level = 0, attached = false;

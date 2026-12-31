@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { splitDrafts, officialSpacing, memoGroups, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
+import { splitDrafts, detachDrafts, officialSpacing, memoGroups, formatDetail, stepTemplate, taskAsText, newStep } from "../src/handover.js";
 
 const text = "- 결재라인 확인\n* 참고할 점\n[기안 예시] 운영 계획(안)\n1. 관련: ○○\n가. 일자\n\n[기안 예시] 수정안\n2. 수정 사유";
 
@@ -48,4 +48,10 @@ test("기안 본문: 공문 띄어쓰기(가. 2칸, 1) 4칸, 붙임·끝.)를 �
   assert.equal(officialSpacing("2. 공개합니다.\n붙임 1. 보고서 1부.\n2. 보고서 1부. 끝."), "2. 공개합니다.\n붙임  1. 보고서 1부.\n      2. 보고서 1부.  끝.");
   assert.equal(officialSpacing("  가. 이미 띄운 줄"), "  가. 이미 띄운 줄");
   assert.equal(officialSpacing("보도일시: ○\n\n◦ 장소: ○"), "보도일시: ○\n\n◦ 장소: ○");
+});
+
+test("편집: 할 일과 기안 예시를 나눠도 예시는 적힌 그대로다", () => {
+  const draft = "[기안 예시] 품의\n1. 관련: ○\n\n가. 인원";
+  assert.deepEqual(detachDrafts(`- 할 일\n${draft}`), { body: "- 할 일", drafts: draft });
+  assert.deepEqual(detachDrafts("- 할 일"), { body: "- 할 일", drafts: "" });
 });
