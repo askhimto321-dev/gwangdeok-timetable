@@ -590,7 +590,7 @@ function Field({ fold, label, text, limit, onChange, check, rows = 6, readOnly =
   const locked = useContext(ReadOnlyContext) || readOnly;
   const fixed = autoFixRecordText(text);
   const metaLine = meta?.at && <small>{meta.by ? `${meta.by} · ` : ""}{new Date(meta.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>;
-  const fixButton = !locked && fixed !== text && <button type="button" data-kdn-bare className="krw-fix" title="가운데점·둥근 따옴표·물결·대괄호·겹친 띄어쓰기를 기재요령대로 바꿔요" onClick={() => onChange?.(fixed)}><Wand2 size={13} /> 기호 자동 고치기</button>;
+  const fixButton = !locked && fixed !== text && <button type="button" data-kdn-bare className="krw-fix" title="가운데점·둥근 따옴표·물결·대괄호·겹친 띄어쓰기, 기간이 있는 줄의 학기 표기를 기재요령대로 고쳐요" onClick={() => onChange?.(fixed)}><Wand2 size={13} /> 기호 자동 고치기</button>;
   const input = <textarea aria-label={label} value={text} rows={rows} readOnly={locked} spellCheck={false} onChange={event => onChange?.(event.target.value)} placeholder={locked ? "" : writing ? `${hint || label} 입력` : `${hint || label} 내용을 적어 주세요. 자동으로 저장돼요.`} />;
   const batchEntry = !!openEntry && writingDesk;
   const findings = useMemo(() => batchEntry && check && text.trim() ? checkRecordText(text) : [], [batchEntry, check, text]);

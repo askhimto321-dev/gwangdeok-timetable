@@ -116,6 +116,13 @@ export function checkRecordText(text = "") {
       add("warn", "임원 문장 완성", t.length > 24 ? `${t.slice(0, 24)}…` : t, value.indexOf(t), "임원 이름·기간만 있어요. '~회장(기간)으로서 ~을 이끎.'처럼 맡은 역할과 활동을 문장으로 완성해 주세요");
     }
   });
+  // 기간이 적힌 줄의 학기 표기(예: '1학기 학급자치회 회장(2026.03.02.-2026.08.12.)', '2학기 또래멘토링'): 기간으로 알 수 있어 학기는 빼요.
+  let semesterAt = 0;
+  value.split("\n").forEach(line => {
+    if (/\d{4}\.\s?\d{1,2}\.\s?\d{1,2}/.test(line))
+      findAll(line, /(?<![0-9가-힣])(?:1\s?[,·]\s?2|[12])\s?학기/g).forEach(hit => add("warn", "학기 표기", hit.match, semesterAt + hit.index, "기간이 적혀 있어 학기는 쓰지 않아요. 학기 표기를 빼 주세요"));
+    semesterAt += line.length + 1;
+  });
   // 줄마다 끝맺음: 마침표로 끝나는지, '~함. ~임. ~음. ~이끎.'처럼 명사형(받침 ㅁ·ㄻ)으로 끝나는지
   // (행사 세특을 줄 바꿔 넣으면 줄마다 한 덩어리라, 마지막 줄만 보면 중간 줄의 끊긴 문장을 놓쳐요)
   let offset = 0;
@@ -169,9 +176,11 @@ export function issueSummary(issues = []) {
   return { block, warn: issues.length - block, total: issues.length };
 }
 
-// 안전한 자동 고치기: 뜻이 바뀌지 않는 기호만 바꿉니다(가운데점→쉼표, 둥근 따옴표→작은따옴표, 물결→하이픈, 대괄호 빼기, 겹친 띄어쓰기 정리).
+// 안전한 자동 고치기: 뜻이 바뀌지 않는 것만 바꿉니다(기간이 적힌 줄의 학기 표기 빼기, 가운데점→쉼표, 둥근 따옴표→작은따옴표, 물결→하이픈, 대괄호 빼기, 겹친 띄어쓰기 정리).
 export function autoFixRecordText(text = "") {
   return String(text || "")
+    // 기간이 적힌 줄의 학기 표기는 기간과 겹쳐 빼요('1학기 학급자치회 회장(2026.03.02.-…)' → '학급자치회 회장(…)').
+    .split("\n").map(line => /\d{4}\.\s?\d{1,2}\.\s?\d{1,2}/.test(line) ? line.replace(/(?<![0-9가-힣])(?:1\s?[,·]\s?2|[12])\s?학기\s*/g, "") : line).join("\n")
     .replace(/\s*·\s*/g, ", ")
     .replace(/[‘’“”]/g, "'")
     .replace(/\s*[~～∼]\s*/g, "-")
