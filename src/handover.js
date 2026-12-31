@@ -288,6 +288,24 @@ export function splitDrafts(text = "") {
   return { body: body.join("\n").trim(), drafts: drafts.map(d => ({ title: d.title, text: d.lines.join("\n").trim() })).filter(d => d.text) };
 }
 
+// 기안창에 그대로 붙이도록 공문 띄어쓰기를 맞춰요: '가.' 앞 2칸, '1)' 앞 4칸, '가)' 앞 6칸, '붙임' 뒤와 '끝.' 앞 2칸.
+export function officialSpacing(text = "") {
+  let level = 0, attached = false;
+  return String(text || "").replace(/\r/g, "").split("\n").map(raw => {
+    const line = raw.trim();
+    if (!line) return "";
+    let pad;
+    if (/^붙임/.test(line)) { attached = true; pad = 0; }
+    else if (attached) pad = /^\d{1,2}\.\s/.test(line) ? 6 : 0;
+    else if (/^\d{1,2}\.\s/.test(line)) { pad = 0; level = 1; }
+    else if (/^[가-하]\.\s/.test(line)) { pad = 2; level = 2; }
+    else if (/^\d{1,2}\)\s/.test(line)) { pad = 4; level = 3; }
+    else if (/^[가-하]\)\s/.test(line)) { pad = 6; level = 4; }
+    else pad = level * 2;
+    return " ".repeat(pad) + line.replace(/^붙임\s+/, "붙임  ").replace(/\s+끝\.$/, "  끝.");
+  }).join("\n");
+}
+
 // 부서 선생님: 'N학년부'는 학년이 N으로 지정된 선생님(학년·담임 학년·학년부장 학년) 자동 포함,
 // 담당자 배정 화면에서 더한 선생님(memberAdd)은 넣고 뺀 선생님(memberRemove)은 빼요. 이미 담당인 선생님은 늘 포함.
 export const teacherGradeOf = t => String(t?.roleGrade || t?.homeroomGrade || t?.gradeHeadGrade || "").trim();

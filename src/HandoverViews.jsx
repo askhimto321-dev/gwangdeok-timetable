@@ -35,8 +35,10 @@ function Progress({ steps }) {
   const done = steps.filter(s => doneNow(s)).length;
   return <span className="kh-count"><b>{done}</b> / {steps.length} 완료</span>;
 }
-function FilesCount({step}) {
-  return countFiles(step) > 0 && <span className="kh-clips" aria-label={"자료 "+countFiles(step)+"개"}>
+// slot: 목록에서는 자료가 없는 줄도 같은 폭을 비워 두어 담당 이름표가 한 줄로 맞는다
+function FilesCount({step, slot}) {
+  if (!countFiles(step)) return slot ? <span className="kh-clips" aria-hidden="true"/> : null;
+  return <span className="kh-clips" aria-label={"자료 "+countFiles(step)+"개"}>
     <Paperclip size={14}/>{countFiles(step)}</span>;
 }
 function DateStamp({step}) {
@@ -180,6 +182,7 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
       {mode==="C" && actions(step)}
     </div>;
   };
+  const anyFiles = rows.some(s => countFiles(s) > 0);
   const list = () => <div className="kh-split">
     <div className="kh-queue">
       <div className="kh-qhead"><h3>진행 단계<em>{rows.length}</em></h3>
@@ -188,7 +191,7 @@ export default function HandoverViews({ task, visibleSteps, mode, who, month, ow
         <div className="kh-week"><b>{p.label}</b><Progress steps={p.steps}/></div>
         {p.steps.map(s=><div className="kh-qrow" key={s.id} data-current={s.id===active.id||undefined} data-done={doneNow(s)||undefined}>
           {check(s)}<button type="button" data-kdn-bare data-kh-step={s.id} onClick={()=>pick(s)} aria-current={s.id===active.id}>
-            <StepName step={s}/>{byPerson ? <span className="kh-person">{dateLabel(s)}</span> : person(s)}<FilesCount step={s}/></button></div>)}
+            <StepName step={s}/>{byPerson ? <span className="kh-person">{dateLabel(s)}</span> : person(s)}<FilesCount step={s} slot={anyFiles}/></button></div>)}
       </section>)}</div>
     </div>
     <div className="kh-aside">{detail(active)}</div>

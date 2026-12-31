@@ -566,6 +566,8 @@
     & .kh-queue .kh-qrow .kh-check {margin:0}
     & .kh-queue .kh-qrow button[data-kh-step] {align-items:center;padding:10px 0;gap:4px 9px;min-height:50px}
     & .kh-queue .kh-qrow .kh-name {flex:1 1 132px;text-wrap:pretty;font-size:16px;line-height:1.52;font-weight:640;letter-spacing:-.023em}
+    & .kh-queue .kh-qrow .kh-person {flex:none;justify-content:center;min-width:80px;max-width:50%}
+    & .kh-queue .kh-qrow .kh-clips {flex:none;width:32px;margin:0}
     & .kh-queue .kh-qrow[data-current] {background:var(--hw-active);box-shadow:none}
     & .kh-queue .kh-qrow[data-current] .kh-name {font-weight:760;color:var(--hw-key)}
     & .kh-views [data-done] .kh-name {color:var(--hw-muted);font-weight:540}
