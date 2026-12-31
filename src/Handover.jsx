@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, UserCog, UserPlus, CalendarPlus, Check, CopyPlus, Printer, Lightbulb, AlignLeft, Info, FilePenLine, PanelLeftClose, PanelLeftOpen, ChevronRight, ClipboardList, ClipboardPaste, Copy, ExternalLink, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Link2, Loader2, MessageSquare, Palette, Paperclip, Pencil, Plus, Presentation, Search, Share2, Trash2, Users, Wand2, X } from "lucide-react";
 import { readStorage, updateStorage, uploadClassroomAttachment } from "./storage.js";
 import { doneNow, doneBefore, toggleDonePatch, stepDate, matchWho } from "./handover.js";
-import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, memoGroups, splitDrafts, officialSpacing, deptMembers } from "./handover.js";
+import { HANDOVER_KEY, normalizeHandover, normalizeTask, newStep, newLink, newComment, groupSteps, linkKind, safeUrl, stepTemplate, taskProgress, SCHOOL_MONTHS, parseSheetRows, siblingDuties, dutyPartNo, taskStoreKey, mergeTasks, taskAsText, stepPeople, formatDetail, memoGroups, splitDrafts, detachDrafts, officialSpacing, deptMembers } from "./handover.js";
 
 const KIND_ICON = { sheet: FileSpreadsheet, doc: FileText, slide: Presentation, form: ClipboardList, drive: FolderOpen, design: Palette, video: Film, web: Globe };
 const fmtAt = iso => { if (!iso) return ""; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ""; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
@@ -792,11 +792,13 @@ const ENUM_SEQS = ["ⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣ
 const nextMarker = mk => { if (!mk || mk === "•") return mk || ""; for (const seq of ENUM_SEQS) { const i = seq.indexOf(mk); if (i >= 0) return seq[i + 1] || ""; } const m = String(mk).match(/^(\d{1,2})([).])$/); return m ? `${Number(m[1]) + 1}${m[2]}` : ""; };
 const serializeRows = rows => rows.filter(r => r.text.trim()).map(r => (r.type === "li" ? `${r.marker && r.marker !== "•" ? r.marker : "-"} ${r.text.trim()}` : r.type === "note" ? `* ${r.text.trim()}` : r.text.trim())).join("\n");
 function DetailEditor({ value, onChange }) {
-  const [rows, setRows] = React.useState(() => { const b = formatDetail(value).map((x, i) => ({ id: `r${i}`, type: x.type, text: x.text, marker: x.marker || "" })); return b.length ? b : [{ id: "r0", type: "li", text: "" }]; });
+  const [drafts, setDrafts] = React.useState(() => detachDrafts(value).drafts);
+  const [rows, setRows] = React.useState(() => { const b = formatDetail(detachDrafts(value).body).map((x, i) => ({ id: `r${i}`, type: x.type, text: x.text, marker: x.marker || "" })); return b.length ? b : [{ id: "r0", type: "li", text: "" }]; });
   const refs = React.useRef({});
   const focusId = React.useRef("");
   React.useLayoutEffect(() => { if (focusId.current && refs.current[focusId.current]) { const el = refs.current[focusId.current]; el.focus(); const n = el.value.length; el.setSelectionRange(n, n); focusId.current = ""; } });
-  const commit = next => { setRows(next); onChange(serializeRows(next)); };
+  const send = (list, tail) => onChange([serializeRows(list), tail.trim() && tail].filter(Boolean).join("\n"));
+  const commit = next => { setRows(next); send(next, drafts); };
   const nid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   // 이미 다음 번호가 있는 사이에 끼워 넣을 때는 새 줄만 일반 항목으로 두고 기존 번호를 보존한다.
   const markerAfter = i => {
@@ -829,6 +831,7 @@ function DetailEditor({ value, onChange }) {
       {rows.length > 1 && <button type="button" data-kdn-bare className="rm" title="이 줄 지우기" onClick={() => commit(rows.filter((_, k) => k !== i))}><X size={12} /></button>}
     </div>)}
     <div className="adds"><button type="button" data-kdn-bare onClick={() => insertAfter(rows.length - 1, "li")}><Plus size={12} /> 항목</button><button type="button" data-kdn-bare onClick={() => insertAfter(rows.length - 1, "note")}><Lightbulb size={12} /> 메모</button><small>Enter로 다음 줄</small></div>
+    {drafts && <label className="kho-de-draft"><span>기안 예시</span><AutoText label="기안 예시" value={drafts} onChange={v => { setDrafts(v); send(rows, v); }}/></label>}
   </div>;
 }
 
@@ -1303,6 +1306,7 @@ const CSS = `
 .kho-draft summary svg{flex:none;transition:transform .15s ease-out}.kho-draft[open] summary svg{transform:rotate(90deg)}
 .kho-draft summary span{flex:none;font-weight:700;color:var(--accent,var(--kho-acc-ink))}.kho-draft summary b{min-width:0;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
 .kho-draft>div{display:grid;gap:12px;justify-items:start;padding:12px 16px 16px;border-top:1px solid var(--line,var(--kdn-line,#e2dfd8))}
+.kho-de-draft{display:grid;gap:6px;margin-top:8px}.kho-de-draft>span{font-size:14px;font-weight:650}.kho-de-draft textarea{width:100%;box-sizing:border-box;line-height:1.65!important;resize:vertical}
 .kho-draft-copy{display:flex;flex-wrap:wrap;gap:8px}
 .kho-draft p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.kho-draft summary svg,.kho-must em svg{transition:none}}

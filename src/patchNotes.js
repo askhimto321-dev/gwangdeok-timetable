@@ -5,6 +5,13 @@ export const SHOW_DAYS = 2;
 
 export const PATCH_NOTES = [
   {
+    id: "2026-12-31-e", date: "2026-12-31", area: "업무 인수인계", title: "단계 편집에서 기안 예시를 따로 고쳐요",
+    items: [
+      { audience: "staff", text: "단계를 편집할 때 기안 예시가 할 일 번호와 섞이지 않고 따로 한 칸에 나옵니다. 빈 줄과 번호도 적은 그대로 저장됩니다." },
+      { audience: "staff", text: "휴대폰에서 자료 추가 칸이 화면 옆으로 넘치던 것을 고쳤습니다." },
+    ],
+  },
+  {
     id: "2026-12-31-d", date: "2026-12-31", area: "업무 인수인계", title: "담당 이름표 줄 맞춤, 기안 예시 복사 개선",
     items: [
       { audience: "staff", text: "단계 목록에서 자료가 있는 줄과 없는 줄의 담당 이름표가 같은 자리에 나란히 놓입니다." },
