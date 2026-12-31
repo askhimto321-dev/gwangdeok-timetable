@@ -118,11 +118,11 @@ html:root body .kdn-app .kho.ho-work {
   & .kho-parts { margin-bottom:12px; }
   & .ho-notes { border-block:1px solid var(--line); padding:6px 0; }
   & .ho-notes > div { display:grid; grid-template-columns:106px minmax(0,1fr); align-items:baseline; gap:10px; padding:7px 10px; }
-  & .ho-notes b svg { flex:none; align-self:center; }
-  & .ho-notes b { display:flex; gap:6px; align-items:baseline; font-size:14px; color:var(--quiet); }
+  & .ho-notes > div > b svg { flex:none; align-self:center; }
+  & .ho-notes > div > b { display:flex; gap:6px; align-items:baseline; font-size:14px; color:var(--quiet); }
   & .ho-notes p { font-size:15px; line-height:1.55; white-space:pre-wrap; margin:0; }
   & .ho-notes .k-must { background:color-mix(in srgb,var(--attention) 8%,var(--paper)); border-radius:6px; }
-  & .ho-notes .k-must b { color:var(--attention); }
+  & .ho-notes .k-must > b { color:var(--attention); }
   & .ho-notes textarea { width:100%; font:inherit; font-size:15px; min-height:46px; line-height:1.5; border-radius:6px; border:1px solid var(--line); color:var(--ink); padding:8px; background:var(--paper); resize:vertical; }
   & .kho-card { padding:0; }
   & .ho-tools { flex-wrap:wrap; justify-content:space-between; border-bottom:1px solid var(--line); margin-bottom:14px; gap:4px; padding:5px 0; }

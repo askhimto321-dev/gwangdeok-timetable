@@ -583,7 +583,7 @@
     & .kh-views .kh-body .kho-detail :is(.dp,.dl,.dn) {font-size:var(--kh-read);color:var(--hw-ink);line-height:1.62;font-weight:550}
     & .kh-views .kh-body .kho-detail .dl {gap:8px}
     & .kh-body .kho-detail .dl li {gap:9px}
-    & .kh-body .kho-detail .dl li:not([data-enum])::before {color:var(--hw-key);background:var(--hw-hint);border-radius:7px;font-weight:740;margin-top:1px}
+    & .kh-body .kho-detail .dl li .mk {color:var(--hw-key);background:var(--hw-hint);border-radius:7px;font-weight:740;margin-top:1px}
     & .kh-views .kh-body :is(.kh-warn,.kh-result) {
       margin-top:13px;padding:11px 15px;border:1px solid color-mix(in srgb,var(--hw-flag) 32%,var(--hw-paper,transparent));border-radius:8px;
       gap:5px 16px;align-items:baseline;

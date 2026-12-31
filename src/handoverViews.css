@@ -89,11 +89,9 @@ html:root[data-kd-ui] body .kdn-app .kho.ho-work {
   & .kh-body .kho-detail {display:grid;gap:16px;margin:0;max-width:none;color:var(--ink)}
   & .kh-body .kho-detail :is(.dl,.dp,.dn > span),& :is(.kh-warn,.kh-result) p {max-width:var(--kh-measure)}
   & .kh-body .kho-detail :is(.dl,.dp,.dn,.dl li) {font-size:var(--kh-read);line-height:1.7;font-weight:530;margin:0;color:var(--ink)}
-  & .kh-body .kho-detail .dl {display:grid;gap:12px;padding:0;list-style:none;counter-reset:sequence}
-  & .kh-body .kho-detail .dl li {display:flex;align-items:start;gap:13px;counter-increment:sequence}
-  & .kh-body .dl li .mk {flex:none;min-width:23px;color:var(--blue);font-size:inherit;line-height:inherit;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
-  & .kh-body .dl li:not([data-enum]) .mk {display:none}
-  & .kh-body .dl li:not([data-enum])::before {content:counter(sequence);display:inline-grid;place-items:center;width:23px;height:23px;flex:none;font-size:14px;background:var(--kh-highlight);color:var(--blue);border-radius:100%;font-weight:700;margin-top:calc((var(--kh-read) * 1.7 - 23px) / 2)}
+  & .kh-body .kho-detail .dl {display:grid;gap:12px;padding:0;list-style:none}
+  & .kh-body .kho-detail .dl li {display:flex;align-items:start;gap:13px}
+  & .kh-body .dl li .mk {font-variant-numeric:tabular-nums;line-height:1;display:inline-grid;place-items:center;width:23px;height:23px;flex:none;font-size:14px;background:var(--kh-highlight);color:var(--blue);border-radius:100%;font-weight:700;margin-top:calc((var(--kh-read) * 1.7 - 23px) / 2)}
   /* 참고·유의사항·완료 기준: 이름표를 글 위에 따로 놓는다. */
   & .kh-body .kho-detail .dn,& :is(.kh-warn,.kh-result) {display:grid;justify-items:start;gap:8px;margin:0;padding:14px 16px;border:1px solid;border-radius:10px;font-size:var(--kh-read);line-height:1.65}
   & .kh-body .kho-detail .dn {background:var(--kh-highlight);border-color:color-mix(in srgb,var(--blue) 26%,var(--paper))}
